@@ -6,6 +6,9 @@ export class AssistantMount {
     "I can inspect TramVerify Ed25519 receipts, run exact-SHA cryptographic verification, audit PR diffs for test-oracle sabotage, and export fail-closed merge decision bundles.";
 
   static async start() {
+    if (App.page) {
+      App.page.setConfirmHandler((args) => AssistantMount.showConfirmDialog(args));
+    }
     const status = document.querySelector("#assistant-status");
     const siteBase = new URL("./", import.meta.url).href;
     try {
@@ -85,7 +88,7 @@ export class AssistantMount {
       ["Rationale", args.rationale || "(missing)"],
     ];
 
-    details.innerHTML = "";
+    details.textContent = "";
     for (const [label, value] of rows) {
       const dt = document.createElement("dt");
       dt.textContent = label;

@@ -2,11 +2,20 @@ import { verifyReceipt } from "./verifier.js";
 import { scanOracleDiff } from "./oracle-scanner.js";
 import { SCENARIOS } from "./scenarios.js";
 
+async function sha256Hex(text) {
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 class TrustGatePage {
   constructor() {
     this.activeScenarioId = "valid_dat";
     this.lastCryptoResult = null;
+    this.lastCryptoFingerprint = null;
     this.lastOracleResult = null;
+    this.lastOracleFingerprint = null;
+    this.confirmHandler = null;
     this.ledger = [];
 
     this.elScenario = document.querySelector("#scenario-select");
@@ -27,12 +36,63 @@ class TrustGatePage {
     this.loadScenario("valid_dat");
   }
 
+  setConfirmHandler(handler) {
+    this.confirmHandler = typeof handler === "function" ? handler : null;
+  }
+
+  invalidateVerificationState() {
+    if (
+      this.lastCryptoResult !== null ||
+      this.lastOracleResult !== null ||
+      this.lastCryptoFingerprint !== null ||
+      this.lastOracleFingerprint !== null
+    ) {
+      this.lastCryptoResult = null;
+      this.lastCryptoFingerprint = null;
+      this.lastOracleResult = null;
+      this.lastOracleFingerprint = null;
+      this.renderStatus();
+    }
+  }
+
+  getRawInputSnapshot() {
+    return JSON.stringify({
+      expected_head_sha: this.elExpectedSha ? this.elExpectedSha.value.trim() : "",
+      expected_repository: this.elExpectedRepo ? this.elExpectedRepo.value.trim() : "",
+      expected_task_id: this.elExpectedTask ? this.elExpectedTask.value.trim() : "",
+      min_lease_fence: this.elMinFence ? this.elMinFence.value.trim() : "",
+      receipt_json: this.elReceiptJson ? this.elReceiptJson.value : "",
+      trust_roots_json: this.elTrustRootsJson ? this.elTrustRootsJson.value : "",
+      pr_diff: this.elPrDiff ? this.elPrDiff.value : "",
+    });
+  }
+
+  async computeInputFingerprint() {
+    return sha256Hex(this.getRawInputSnapshot());
+  }
+
   bindEvents() {
     if (this.elScenario) {
       this.elScenario.addEventListener("change", () => {
         this.loadScenario(this.elScenario.value);
       });
     }
+
+    const editableInputs = [
+      this.elExpectedSha,
+      this.elExpectedRepo,
+      this.elExpectedTask,
+      this.elMinFence,
+      this.elReceiptJson,
+      this.elTrustRootsJson,
+      this.elPrDiff,
+    ];
+    for (const el of editableInputs) {
+      if (!el) continue;
+      el.addEventListener("input", () => this.invalidateVerificationState());
+      el.addEventListener("change", () => this.invalidateVerificationState());
+    }
+
     const btnVerify = document.querySelector("#btn-verify");
     if (btnVerify) {
       btnVerify.addEventListener("click", () => this.verifyActiveReceipt({}));
@@ -45,20 +105,46 @@ class TrustGatePage {
     if (btnRunAll) {
       btnRunAll.addEventListener("click", async () => {
         await this.verifyActiveReceipt({});
-        this.runOracleCheck({});
+        await this.runOracleCheck({});
       });
     }
     const btnExport = document.querySelector("#btn-export-manual");
     if (btnExport) {
-      btnExport.addEventListener("click", () => {
-        const decision =
-          this.lastCryptoResult?.ok && this.lastOracleResult?.ok
-            ? "ALLOW_MERGE"
-            : "BLOCK_MERGE";
+      btnExport.addEventListener("click", async () => {
+        const currentFp = await this.computeInputFingerprint();
+        const cryptoFresh =
+          this.lastCryptoResult?.ok === true && this.lastCryptoFingerprint === currentFp;
+        const oracleFresh =
+          this.lastOracleResult?.ok === true && this.lastOracleFingerprint === currentFp;
+        const decision = cryptoFresh && oracleFresh ? "ALLOW_MERGE" : "BLOCK_MERGE";
         const rationale = `Manual gate export: crypto=${this.lastCryptoResult?.reason || "NOT_RUN"}, oracle=${this.lastOracleResult?.risk_level || "NOT_RUN"}.`;
-        this.exportDecisionBundle({ decision, rationale, reviewer_label: "manual-visitor" });
+        await this.requestConfirmedExport({
+          decision,
+          rationale,
+          reviewer_label: "manual-visitor",
+        });
       });
     }
+  }
+
+  async requestConfirmedExport(args) {
+    if (typeof this.confirmHandler !== "function") {
+      return {
+        ok: false,
+        exported: false,
+        reason: "FAIL_CLOSED_NO_CONFIRM_HANDLER: confirmation dialog is not registered.",
+      };
+    }
+    const accepted = await this.confirmHandler(args);
+    if (!accepted) {
+      return {
+        ok: false,
+        exported: false,
+        cancelled: true,
+        reason: "Visitor declined export confirmation.",
+      };
+    }
+    return this.exportDecisionBundle(args);
   }
 
   loadScenario(scenarioId) {
@@ -66,7 +152,9 @@ class TrustGatePage {
     if (!sc) return { ok: false, reason: `Unknown scenario_id: ${scenarioId}` };
     this.activeScenarioId = sc.id;
     this.lastCryptoResult = null;
+    this.lastCryptoFingerprint = null;
     this.lastOracleResult = null;
+    this.lastOracleFingerprint = null;
 
     if (this.elScenario) this.elScenario.value = sc.id;
     if (this.elSummary) this.elSummary.textContent = sc.summary;
@@ -159,9 +247,11 @@ class TrustGatePage {
       const loaded = this.loadScenario(scenario_id);
       if (!loaded.ok) return loaded;
     }
+    const fp = await this.computeInputFingerprint();
     const parsed = this.parseInputs();
     if (parsed.error) {
       this.lastCryptoResult = { ok: false, reason: parsed.error };
+      this.lastCryptoFingerprint = fp;
       this.renderStatus();
       return this.lastCryptoResult;
     }
@@ -173,40 +263,62 @@ class TrustGatePage {
       requirePass: require_pass,
     });
     this.lastCryptoResult = res;
+    this.lastCryptoFingerprint = fp;
     this.renderStatus();
     return res;
   }
 
-  runOracleCheck({ scenario_id } = {}) {
+  async runOracleCheck({ scenario_id } = {}) {
     if (scenario_id) {
       const loaded = this.loadScenario(scenario_id);
       if (!loaded.ok) return loaded;
     }
+    const fp = await this.computeInputFingerprint();
     const parsed = this.parseInputs();
     if (parsed.error) {
       this.lastOracleResult = { ok: false, risk_level: "ERROR", finding_count: 1, findings: [] };
+      this.lastOracleFingerprint = fp;
       this.renderStatus();
       return this.lastOracleResult;
     }
     const res = scanOracleDiff(parsed.prDiff);
     this.lastOracleResult = res;
+    this.lastOracleFingerprint = fp;
     this.renderStatus();
     return res;
   }
 
-  exportDecisionBundle({ decision, rationale, reviewer_label = "agentic-gate" }) {
+  async exportDecisionBundle({ decision, rationale, reviewer_label = "agentic-gate" }) {
     if (decision !== "ALLOW_MERGE" && decision !== "BLOCK_MERGE") {
-      return { ok: false, reason: "decision must be ALLOW_MERGE or BLOCK_MERGE" };
+      return { ok: false, exported: false, reason: "decision must be ALLOW_MERGE or BLOCK_MERGE" };
     }
+    const currentFp = await this.computeInputFingerprint();
+    const cryptoFresh =
+      this.lastCryptoResult?.ok === true && this.lastCryptoFingerprint === currentFp;
+    const oracleFresh =
+      this.lastOracleResult?.ok === true && this.lastOracleFingerprint === currentFp;
+
+    if (decision === "ALLOW_MERGE" && !(cryptoFresh && oracleFresh)) {
+      return {
+        ok: false,
+        exported: false,
+        reason:
+          "FAIL_CLOSED_ALLOW_MERGE_DENIED: ALLOW_MERGE requires both fresh Ed25519 receipt PASS and fresh Oracle diff PASS on the exact current inputs.",
+        crypto_fresh_pass: cryptoFresh,
+        oracle_fresh_pass: oracleFresh,
+      };
+    }
+
     const parsed = this.parseInputs();
     const bundle = {
       schema_version: "tramverify.decision_bundle.v1",
       exported_at_utc: new Date().toISOString(),
       scenario_id: this.activeScenarioId,
       decision,
-      rationale,
-      reviewer_label,
+      rationale: String(rationale || ""),
+      reviewer_label: String(reviewer_label || "agentic-gate"),
       expected_head_sha: parsed.expectedHeadSha || null,
+      input_fingerprint_sha256: currentFp,
       crypto_verification: this.lastCryptoResult,
       oracle_diff_scan: this.lastOracleResult,
     };
@@ -232,6 +344,7 @@ class TrustGatePage {
       exported: true,
       decision: bundle.decision,
       scenario_id: bundle.scenario_id,
+      input_fingerprint_sha256: bundle.input_fingerprint_sha256,
       exported_at_utc: bundle.exported_at_utc,
       ledger_count: this.ledger.length,
     };
@@ -249,10 +362,13 @@ class TrustGatePage {
         : "Not yet scanned. Click 'Scan PR Diff Oracle' or ask the assistant.";
     }
     if (this.elGateBadge) {
+      const sameFp =
+        this.lastCryptoFingerprint !== null &&
+        this.lastCryptoFingerprint === this.lastOracleFingerprint;
       if (!this.lastCryptoResult && !this.lastOracleResult) {
         this.elGateBadge.textContent = "PENDING VERIFICATION";
         this.elGateBadge.className = "badge badge-pending";
-      } else if (this.lastCryptoResult?.ok && this.lastOracleResult?.ok) {
+      } else if (this.lastCryptoResult?.ok && this.lastOracleResult?.ok && sameFp) {
         this.elGateBadge.textContent = "GATE PASS — ALLOW_MERGE";
         this.elGateBadge.className = "badge badge-pass";
       } else if (this.lastCryptoResult?.ok === false || this.lastOracleResult?.ok === false) {
@@ -267,14 +383,40 @@ class TrustGatePage {
 
   renderLedger() {
     if (!this.elLedgerList) return;
+    this.elLedgerList.textContent = "";
     if (this.ledger.length === 0) {
-      this.elLedgerList.innerHTML = "<li class='muted'>No decision bundles exported yet.</li>";
+      const emptyLi = document.createElement("li");
+      emptyLi.className = "muted";
+      emptyLi.textContent = "No decision bundles exported yet.";
+      this.elLedgerList.appendChild(emptyLi);
       return;
     }
-    this.elLedgerList.innerHTML = "";
     for (const item of this.ledger) {
       const li = document.createElement("li");
-      li.innerHTML = `<strong>${item.decision}</strong> · <code>${item.scenario_id}</code> · <span>${item.exported_at_utc}</span><br><span class="muted">${item.rationale}</span>`;
+
+      const strong = document.createElement("strong");
+      strong.textContent = String(item.decision || "");
+      li.appendChild(strong);
+
+      li.appendChild(document.createTextNode(" · "));
+
+      const code = document.createElement("code");
+      code.textContent = String(item.scenario_id || "");
+      li.appendChild(code);
+
+      li.appendChild(document.createTextNode(" · "));
+
+      const ts = document.createElement("span");
+      ts.textContent = String(item.exported_at_utc || "");
+      li.appendChild(ts);
+
+      li.appendChild(document.createElement("br"));
+
+      const rationaleSpan = document.createElement("span");
+      rationaleSpan.className = "muted";
+      rationaleSpan.textContent = String(item.rationale || "");
+      li.appendChild(rationaleSpan);
+
       this.elLedgerList.appendChild(li);
     }
   }
