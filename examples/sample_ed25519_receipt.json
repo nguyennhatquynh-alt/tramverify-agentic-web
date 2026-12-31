@@ -1,0 +1,20 @@
+{
+  "payload": {
+    "schema_version": "tram.receipt.v1",
+    "receipt_id": "sample-vec-0001",
+    "repository": "nguyennhatquynh-alt/tramverify",
+    "base_sha": "88f2a636b5df13cfb9109a345daae13900369e19",
+    "head_sha": "bd857efa8cc76030cac1c1b70dcebf7e5018dc20",
+    "task_id": "GGE-SAMPLE-VEC-01",
+    "lease_fence": 1,
+    "suite": "pytest",
+    "status": "DAT",
+    "tests_collected": 12,
+    "tests_passed": 12,
+    "tests_failed": 0,
+    "tests_skipped": 0,
+    "issued_at_utc": "2026-12-31T00:00:00Z",
+    "key_id": "tram-test-root-v1"
+  },
+  "signature_ed25519_b64": "BqtdOVJemi5tXSZZoIps52/dpXawEQafs0j6lTS9wfmQxsl/DMJRxxLi2ojVZx+eFyHQJNAf7c7xCDu2gynoCQ=="
+}

@@ -1,0 +1,79 @@
+{
+  "brand": "TramVerify Agentic Trust Gate",
+  "networks": [
+    {
+      "name": "tramverify_gate",
+      "front_man": "gate_coordinator",
+      "hocon": "./tramverify_gate.network.json",
+      "description": "Verify Ed25519 exact-SHA execution receipts, audit PR diffs for test-oracle sabotage, and export fail-closed merge decision bundles.",
+      "tags": [
+        "agentified-website",
+        "cryptographic-verification",
+        "software-supply-chain"
+      ],
+      "sample_queries": [
+        "Inspect the currently loaded receipt scenario and summarize its repository, head SHA, and test counts.",
+        "Run full Ed25519 exact-SHA cryptographic verification on the active receipt and report whether it passes.",
+        "Load the weakened_oracle_sabotage scenario, verify both the Ed25519 receipt and the PR diff, and tell me if it is safe to merge.",
+        "Export an audit decision bundle for the current scenario after running verification and oracle checks."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Closed peer policy: all cryptographic verification and diff auditing executes locally in the visitor's browser."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "tramverify_gate",
+    "front_man": "gate_coordinator",
+    "available": false,
+    "reason": "Static browser-first bundle; all Ed25519 verification runs locally without an application host."
+  },
+  "theme": {
+    "primary": "#0f766e"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "tramverify_gate",
+        "front_man": "gate_coordinator",
+        "aliases": [
+          "tramverify_gate",
+          "gate_coordinator"
+        ],
+        "url": "tramverify_gate"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "agentTools": [
+      "inspect_receipt_state",
+      "verify_tram_receipt",
+      "run_oracle_diff_check",
+      "export_audit_decision_bundle"
+    ]
+  }
+}
