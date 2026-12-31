@@ -74,7 +74,7 @@ export class AssistantMount {
     const btnConfirm = document.querySelector("#confirm-dialog-accept");
     const btnDecline = document.querySelector("#confirm-dialog-decline");
 
-    if (!dialog || !details || !btnConfirm || !btnDecline) {
+    if (!dialog || !details || !btnConfirm || !btnDecline || dialog.open) {
       return Promise.resolve(false);
     }
 

@@ -70,6 +70,9 @@ function canonicalJsonString(val) {
   throw new Error(`Unsupported JSON type: ${typeof val}`);
 }
 
+/**
+ * Exact equivalent of Python json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8").
+ */
 export function canonicalPayloadBytes(payload) {
   return new TextEncoder().encode(canonicalJsonString(payload));
 }
@@ -89,6 +92,9 @@ export function decodeBase64Strict(b64) {
   return new Uint8Array(Buffer.from(clean, "base64"));
 }
 
+/**
+ * Parse PEM (RFC 8410 SPKI) or raw 32-byte base64 Ed25519 public key into 32 raw bytes.
+ */
 export function parseEd25519PublicKey(keyMaterial) {
   if (typeof keyMaterial !== "string") throw new Error("Key material must be a string");
   const text = keyMaterial.trim();
@@ -144,6 +150,9 @@ function isNonNegInt(val) {
   return typeof val === "number" && Number.isInteger(val) && val >= 0;
 }
 
+/**
+ * Verify an Ed25519-signed Tram receipt with exact Python parity.
+ */
 export async function verifyReceipt(
   receipt,
   trustedKeys,
@@ -185,7 +194,7 @@ export async function verifyReceipt(
   const receiptId = String(payload.receipt_id);
   const headSha = String(payload.head_sha);
 
-  if (!trustedKeys || typeof trustedKeys !== "object" || !(keyId in trustedKeys)) {
+  if (!trustedKeys || typeof trustedKeys !== "object" || !Object.prototype.hasOwnProperty.call(trustedKeys, keyId)) {
     return { ok: false, reason: "untrusted_key_id", receipt_id: receiptId, head_sha: headSha, key_id: keyId };
   }
 
@@ -257,6 +266,7 @@ export async function verifyReceipt(
   return {
     ok: true,
     reason: "HOP_LE",
+    require_pass: Boolean(requirePass),
     receipt_id: receiptId,
     head_sha: headSha,
     key_id: keyId,

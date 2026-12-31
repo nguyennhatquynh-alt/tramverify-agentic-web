@@ -30,7 +30,7 @@ class SiteActions {
     actions.register({
       name: "verify_tram_receipt",
       description:
-        "Run fail-closed Ed25519 cryptographic signature, exact-SHA binding, lease_fence, and test-count invariant verification on the current (or specified) scenario receipt.",
+        "Run fail-closed Ed25519 cryptographic signature, exact-SHA binding, lease_fence, and passing test-count invariant verification on the current (or specified) scenario receipt.",
       inputSchema: {
         type: "object",
         additionalProperties: false,
@@ -40,13 +40,9 @@ class SiteActions {
             enum: SCENARIO_IDS,
             description: "Optional built-in scenario ID to load before verifying.",
           },
-          require_pass: {
-            type: "boolean",
-            description: "Fail closed unless status == DAT, tests_failed == 0, and tests_passed > 0 (default true).",
-          },
         },
       },
-      execute: (args) => App.page.verifyActiveReceipt(args || {}),
+      execute: (args) => App.page.verifyActiveReceipt({ scenario_id: args?.scenario_id, require_pass: true }),
     });
 
     actions.register({

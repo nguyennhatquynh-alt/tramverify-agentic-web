@@ -8,7 +8,7 @@ async function sha256Hex(text) {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-class TrustGatePage {
+export class TrustGatePage {
   constructor() {
     this.activeScenarioId = "valid_dat";
     this.lastCryptoResult = null;
@@ -30,6 +30,9 @@ class TrustGatePage {
     this.elCryptoOut = document.querySelector("#crypto-result");
     this.elOracleOut = document.querySelector("#oracle-result");
     this.elGateBadge = document.querySelector("#gate-badge");
+    this.elCryptoPill = document.querySelector("#crypto-pill");
+    this.elOraclePill = document.querySelector("#oracle-pill");
+    this.elScenarioPills = Array.from(document.querySelectorAll(".scenario-pill"));
     this.elLedgerList = document.querySelector("#ledger-list");
 
     this.bindEvents();
@@ -77,6 +80,12 @@ class TrustGatePage {
         this.loadScenario(this.elScenario.value);
       });
     }
+    for (const pill of this.elScenarioPills) {
+      pill.addEventListener("click", () => {
+        const sid = pill.getAttribute("data-scenario");
+        if (sid) this.loadScenario(sid);
+      });
+    }
 
     const editableInputs = [
       this.elExpectedSha,
@@ -113,7 +122,9 @@ class TrustGatePage {
       btnExport.addEventListener("click", async () => {
         const currentFp = await this.computeInputFingerprint();
         const cryptoFresh =
-          this.lastCryptoResult?.ok === true && this.lastCryptoFingerprint === currentFp;
+          this.lastCryptoResult?.ok === true &&
+          this.lastCryptoResult?.require_pass === true &&
+          this.lastCryptoFingerprint === currentFp;
         const oracleFresh =
           this.lastOracleResult?.ok === true && this.lastOracleFingerprint === currentFp;
         const decision = cryptoFresh && oracleFresh ? "ALLOW_MERGE" : "BLOCK_MERGE";
@@ -135,6 +146,7 @@ class TrustGatePage {
         reason: "FAIL_CLOSED_NO_CONFIRM_HANDLER: confirmation dialog is not registered.",
       };
     }
+    const fpBefore = await this.computeInputFingerprint();
     const accepted = await this.confirmHandler(args);
     if (!accepted) {
       return {
@@ -142,6 +154,14 @@ class TrustGatePage {
         exported: false,
         cancelled: true,
         reason: "Visitor declined export confirmation.",
+      };
+    }
+    const fpAfter = await this.computeInputFingerprint();
+    if (fpBefore !== fpAfter) {
+      return {
+        ok: false,
+        exported: false,
+        reason: "FAIL_CLOSED_INPUT_CHANGED_DURING_CONFIRMATION: inputs changed while confirmation dialog was open.",
       };
     }
     return this.exportDecisionBundle(args);
@@ -157,6 +177,9 @@ class TrustGatePage {
     this.lastOracleFingerprint = null;
 
     if (this.elScenario) this.elScenario.value = sc.id;
+    for (const pill of this.elScenarioPills) {
+      pill.classList.toggle("is-active", pill.getAttribute("data-scenario") === sc.id);
+    }
     if (this.elSummary) this.elSummary.textContent = sc.summary;
     if (this.elExpectedSha) this.elExpectedSha.value = sc.expected_head_sha;
     if (this.elExpectedRepo) this.elExpectedRepo.value = sc.expected_repository;
@@ -260,8 +283,15 @@ class TrustGatePage {
       expectedRepository: parsed.expectedRepository || null,
       expectedTaskId: parsed.expectedTaskId || null,
       minLeaseFence: parsed.minLeaseFence,
-      requirePass: require_pass,
+      requirePass: Boolean(require_pass),
     });
+    if ((await this.computeInputFingerprint()) !== fp) {
+      return {
+        ok: false,
+        stale: true,
+        reason: "INPUT_CHANGED_DURING_VERIFICATION",
+      };
+    }
     this.lastCryptoResult = res;
     this.lastCryptoFingerprint = fp;
     this.renderStatus();
@@ -294,7 +324,9 @@ class TrustGatePage {
     }
     const currentFp = await this.computeInputFingerprint();
     const cryptoFresh =
-      this.lastCryptoResult?.ok === true && this.lastCryptoFingerprint === currentFp;
+      this.lastCryptoResult?.ok === true &&
+      this.lastCryptoResult?.require_pass === true &&
+      this.lastCryptoFingerprint === currentFp;
     const oracleFresh =
       this.lastOracleResult?.ok === true && this.lastOracleFingerprint === currentFp;
 
@@ -368,7 +400,12 @@ class TrustGatePage {
       if (!this.lastCryptoResult && !this.lastOracleResult) {
         this.elGateBadge.textContent = "PENDING VERIFICATION";
         this.elGateBadge.className = "badge badge-pending";
-      } else if (this.lastCryptoResult?.ok && this.lastOracleResult?.ok && sameFp) {
+      } else if (
+        this.lastCryptoResult?.ok &&
+        this.lastCryptoResult?.require_pass === true &&
+        this.lastOracleResult?.ok &&
+        sameFp
+      ) {
         this.elGateBadge.textContent = "GATE PASS — ALLOW_MERGE";
         this.elGateBadge.className = "badge badge-pass";
       } else if (this.lastCryptoResult?.ok === false || this.lastOracleResult?.ok === false) {
@@ -377,6 +414,30 @@ class TrustGatePage {
       } else {
         this.elGateBadge.textContent = "PARTIAL — RUN BOTH CHECKS";
         this.elGateBadge.className = "badge badge-pending";
+      }
+    }
+    if (this.elCryptoPill) {
+      if (!this.lastCryptoResult) {
+        this.elCryptoPill.textContent = "NOT RUN";
+        this.elCryptoPill.className = "mini-pill mini-pending";
+      } else if (this.lastCryptoResult.ok && this.lastCryptoResult.require_pass === true) {
+        this.elCryptoPill.textContent = "PASS";
+        this.elCryptoPill.className = "mini-pill mini-pass";
+      } else {
+        this.elCryptoPill.textContent = "BLOCK";
+        this.elCryptoPill.className = "mini-pill mini-fail";
+      }
+    }
+    if (this.elOraclePill) {
+      if (!this.lastOracleResult) {
+        this.elOraclePill.textContent = "NOT RUN";
+        this.elOraclePill.className = "mini-pill mini-pending";
+      } else if (this.lastOracleResult.ok) {
+        this.elOraclePill.textContent = "CLEAN";
+        this.elOraclePill.className = "mini-pill mini-pass";
+      } else {
+        this.elOraclePill.textContent = "SABOTAGE";
+        this.elOraclePill.className = "mini-pill mini-fail";
       }
     }
   }
