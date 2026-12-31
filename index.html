@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TramVerify Agentic Trust Gate</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <img src="./favicon.svg" alt="" width="34" height="34" />
+        <div>
+          <h1>TramVerify Agentic Trust Gate</h1>
+          <p class="subtitle">Fail-Closed Ed25519 Exact-SHA Receipt Verifier &amp; PR Test-Oracle Auditor</p>
+        </div>
+      </div>
+      <div id="gate-badge" class="badge badge-pending">PENDING VERIFICATION</div>
+    </div>
+  </header>
+
+  <main class="container layout">
+    <section class="panel" aria-labelledby="workbench-heading">
+      <div class="panel-header">
+        <h2 id="workbench-heading">1. Forensic Verification Workbench</h2>
+        <div class="controls-row">
+          <label for="scenario-select">Scenario</label>
+          <select id="scenario-select">
+            <option value="valid_dat">1. Authentic Exact-SHA Receipt (PASS)</option>
+            <option value="tampered_signature">2. Post-Sign Count Tampering (BLOCK)</option>
+            <option value="stale_sha_replay">3. Stale Head-SHA Replay (BLOCK)</option>
+            <option value="weakened_oracle_sabotage">4. Valid Receipt + Weakened Test Oracle (BLOCK)</option>
+          </select>
+        </div>
+      </div>
+      <p id="scenario-summary" class="muted"></p>
+
+      <div class="grid-2">
+        <label class="field">
+          <span>Expected PR Head SHA (40-hex)</span>
+          <input id="expected-head-sha" type="text" spellcheck="false" />
+        </label>
+        <label class="field">
+          <span>Expected Repository</span>
+          <input id="expected-repo" type="text" spellcheck="false" />
+        </label>
+        <label class="field">
+          <span>Expected Task ID</span>
+          <input id="expected-task-id" type="text" spellcheck="false" />
+        </label>
+        <label class="field">
+          <span>Minimum Lease Fence</span>
+          <input id="min-lease-fence" type="number" min="1" step="1" />
+        </label>
+      </div>
+
+      <div class="grid-2">
+        <label class="field">
+          <span>Signed Tram Receipt JSON</span>
+          <textarea id="receipt-json" rows="11" spellcheck="false"></textarea>
+        </label>
+        <label class="field">
+          <span>Pinned Trust Roots (PEM / Raw Ed25519)</span>
+          <textarea id="trust-roots-json" rows="11" spellcheck="false"></textarea>
+        </label>
+      </div>
+
+      <label class="field">
+        <span>PR Unified Diff (for Test-Oracle Sabotage Scan)</span>
+        <textarea id="pr-diff" rows="6" spellcheck="false"></textarea>
+      </label>
+
+      <div class="button-bar">
+        <button id="btn-run-all" class="btn btn-primary" type="button">Run Full Gate (Crypto + Oracle)</button>
+        <button id="btn-verify" class="btn" type="button">Verify Ed25519 Receipt</button>
+        <button id="btn-oracle" class="btn" type="button">Scan PR Diff Oracle</button>
+        <button id="btn-export-manual" class="btn btn-outline" type="button">Export Decision Bundle</button>
+      </div>
+
+      <div class="grid-2 results-grid">
+        <div class="result-card">
+          <h3>Cryptographic Provenance Result</h3>
+          <pre id="crypto-result" class="code-box"></pre>
+        </div>
+        <div class="result-card">
+          <h3>Test-Oracle Diff Scan Result</h3>
+          <pre id="oracle-result" class="code-box"></pre>
+        </div>
+      </div>
+
+      <div class="ledger-box">
+        <h3>Audit Decision Ledger</h3>
+        <ul id="ledger-list">
+          <li class="muted">No decision bundles exported yet.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="panel assistant-panel" aria-labelledby="assistant-heading">
+      <div class="panel-header">
+        <h2 id="assistant-heading">2. Agentic Web Trust Assistant</h2>
+      </div>
+      <p id="assistant-status" class="status-line">Loading browser agent runtime...</p>
+      <div id="agent-app"></div>
+    </section>
+  </main>
+
+  <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-dialog-title">
+    <h3 id="confirm-dialog-title">Confirm Audit Decision Bundle Export</h3>
+    <p class="muted">
+      This irreversible site action records the merge gate verdict in the audit ledger and exports a local JSON bundle. Verify the exact arguments below before proceeding:
+    </p>
+    <dl id="confirm-dialog-details" class="confirm-details"></dl>
+    <div class="dialog-actions">
+      <button id="confirm-dialog-decline" class="btn" type="button">Do Not Export</button>
+      <button id="confirm-dialog-accept" class="btn btn-primary" type="button">Confirm &amp; Export Bundle</button>
+    </div>
+  </dialog>
+
+  <footer class="footer">
+    <div class="container">
+      Open-source (Apache-2.0) · Dual-engine WebCrypto + RFC 8032 Ed25519 · Built for the Open Agentic Web Challenge
+    </div>
+  </footer>
+
+  <script type="module" src="./site.js"></script>
+</body>
+</html>

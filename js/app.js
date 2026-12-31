@@ -1,0 +1,285 @@
+import { verifyReceipt } from "./verifier.js";
+import { scanOracleDiff } from "./oracle-scanner.js";
+import { SCENARIOS } from "./scenarios.js";
+
+class TrustGatePage {
+  constructor() {
+    this.activeScenarioId = "valid_dat";
+    this.lastCryptoResult = null;
+    this.lastOracleResult = null;
+    this.ledger = [];
+
+    this.elScenario = document.querySelector("#scenario-select");
+    this.elSummary = document.querySelector("#scenario-summary");
+    this.elExpectedSha = document.querySelector("#expected-head-sha");
+    this.elExpectedRepo = document.querySelector("#expected-repo");
+    this.elExpectedTask = document.querySelector("#expected-task-id");
+    this.elMinFence = document.querySelector("#min-lease-fence");
+    this.elReceiptJson = document.querySelector("#receipt-json");
+    this.elTrustRootsJson = document.querySelector("#trust-roots-json");
+    this.elPrDiff = document.querySelector("#pr-diff");
+    this.elCryptoOut = document.querySelector("#crypto-result");
+    this.elOracleOut = document.querySelector("#oracle-result");
+    this.elGateBadge = document.querySelector("#gate-badge");
+    this.elLedgerList = document.querySelector("#ledger-list");
+
+    this.bindEvents();
+    this.loadScenario("valid_dat");
+  }
+
+  bindEvents() {
+    if (this.elScenario) {
+      this.elScenario.addEventListener("change", () => {
+        this.loadScenario(this.elScenario.value);
+      });
+    }
+    const btnVerify = document.querySelector("#btn-verify");
+    if (btnVerify) {
+      btnVerify.addEventListener("click", () => this.verifyActiveReceipt({}));
+    }
+    const btnOracle = document.querySelector("#btn-oracle");
+    if (btnOracle) {
+      btnOracle.addEventListener("click", () => this.runOracleCheck({}));
+    }
+    const btnRunAll = document.querySelector("#btn-run-all");
+    if (btnRunAll) {
+      btnRunAll.addEventListener("click", async () => {
+        await this.verifyActiveReceipt({});
+        this.runOracleCheck({});
+      });
+    }
+    const btnExport = document.querySelector("#btn-export-manual");
+    if (btnExport) {
+      btnExport.addEventListener("click", () => {
+        const decision =
+          this.lastCryptoResult?.ok && this.lastOracleResult?.ok
+            ? "ALLOW_MERGE"
+            : "BLOCK_MERGE";
+        const rationale = `Manual gate export: crypto=${this.lastCryptoResult?.reason || "NOT_RUN"}, oracle=${this.lastOracleResult?.risk_level || "NOT_RUN"}.`;
+        this.exportDecisionBundle({ decision, rationale, reviewer_label: "manual-visitor" });
+      });
+    }
+  }
+
+  loadScenario(scenarioId) {
+    const sc = SCENARIOS[scenarioId];
+    if (!sc) return { ok: false, reason: `Unknown scenario_id: ${scenarioId}` };
+    this.activeScenarioId = sc.id;
+    this.lastCryptoResult = null;
+    this.lastOracleResult = null;
+
+    if (this.elScenario) this.elScenario.value = sc.id;
+    if (this.elSummary) this.elSummary.textContent = sc.summary;
+    if (this.elExpectedSha) this.elExpectedSha.value = sc.expected_head_sha;
+    if (this.elExpectedRepo) this.elExpectedRepo.value = sc.expected_repository;
+    if (this.elExpectedTask) this.elExpectedTask.value = sc.expected_task_id;
+    if (this.elMinFence) this.elMinFence.value = String(sc.min_lease_fence);
+    if (this.elReceiptJson) this.elReceiptJson.value = JSON.stringify(sc.receipt, null, 2);
+    if (this.elTrustRootsJson) this.elTrustRootsJson.value = JSON.stringify(sc.trust_roots, null, 2);
+    if (this.elPrDiff) this.elPrDiff.value = sc.pr_diff;
+
+    this.renderStatus();
+    return { ok: true, scenario_id: sc.id };
+  }
+
+  parseInputs() {
+    let receipt = null;
+    let trustRoots = null;
+    try {
+      receipt = JSON.parse(this.elReceiptJson ? this.elReceiptJson.value : "{}");
+    } catch (e) {
+      return { error: `Invalid receipt JSON: ${e.message}` };
+    }
+    try {
+      trustRoots = JSON.parse(this.elTrustRootsJson ? this.elTrustRootsJson.value : "{}");
+    } catch (e) {
+      return { error: `Invalid trust roots JSON: ${e.message}` };
+    }
+    const minFenceRaw = this.elMinFence ? Number(this.elMinFence.value) : 1;
+    return {
+      receipt,
+      trustRoots,
+      expectedHeadSha: this.elExpectedSha ? this.elExpectedSha.value.trim() : "",
+      expectedRepository: this.elExpectedRepo ? this.elExpectedRepo.value.trim() : "",
+      expectedTaskId: this.elExpectedTask ? this.elExpectedTask.value.trim() : "",
+      minLeaseFence: Number.isInteger(minFenceRaw) ? minFenceRaw : null,
+      prDiff: this.elPrDiff ? this.elPrDiff.value : "",
+    };
+  }
+
+  getActiveSummary() {
+    const parsed = this.parseInputs();
+    return {
+      scenario_id: this.activeScenarioId,
+      expected_head_sha: parsed.expectedHeadSha || "",
+      expected_repository: parsed.expectedRepository || "",
+    };
+  }
+
+  inspectState({ scenario_id } = {}) {
+    if (scenario_id) {
+      const loaded = this.loadScenario(scenario_id);
+      if (!loaded.ok) return loaded;
+    }
+    const parsed = this.parseInputs();
+    if (parsed.error) return { ok: false, reason: parsed.error };
+    const p = parsed.receipt?.payload || {};
+    return {
+      ok: true,
+      scenario_id: this.activeScenarioId,
+      available_scenarios: Object.keys(SCENARIOS),
+      expected_bindings: {
+        head_sha: parsed.expectedHeadSha,
+        repository: parsed.expectedRepository,
+        task_id: parsed.expectedTaskId,
+        min_lease_fence: parsed.minLeaseFence,
+      },
+      receipt_summary: {
+        receipt_id: p.receipt_id || null,
+        repository: p.repository || null,
+        head_sha: p.head_sha || null,
+        task_id: p.task_id || null,
+        lease_fence: p.lease_fence ?? null,
+        status: p.status || null,
+        tests_collected: p.tests_collected ?? null,
+        tests_passed: p.tests_passed ?? null,
+        tests_failed: p.tests_failed ?? null,
+        tests_skipped: p.tests_skipped ?? null,
+        key_id: p.key_id || null,
+      },
+      trust_root_ids: Object.keys(parsed.trustRoots || {}),
+      last_crypto_result: this.lastCryptoResult,
+      last_oracle_result: this.lastOracleResult,
+      ledger_count: this.ledger.length,
+    };
+  }
+
+  async verifyActiveReceipt({ scenario_id, require_pass = true } = {}) {
+    if (scenario_id) {
+      const loaded = this.loadScenario(scenario_id);
+      if (!loaded.ok) return loaded;
+    }
+    const parsed = this.parseInputs();
+    if (parsed.error) {
+      this.lastCryptoResult = { ok: false, reason: parsed.error };
+      this.renderStatus();
+      return this.lastCryptoResult;
+    }
+    const res = await verifyReceipt(parsed.receipt, parsed.trustRoots, {
+      expectedHeadSha: parsed.expectedHeadSha || null,
+      expectedRepository: parsed.expectedRepository || null,
+      expectedTaskId: parsed.expectedTaskId || null,
+      minLeaseFence: parsed.minLeaseFence,
+      requirePass: require_pass,
+    });
+    this.lastCryptoResult = res;
+    this.renderStatus();
+    return res;
+  }
+
+  runOracleCheck({ scenario_id } = {}) {
+    if (scenario_id) {
+      const loaded = this.loadScenario(scenario_id);
+      if (!loaded.ok) return loaded;
+    }
+    const parsed = this.parseInputs();
+    if (parsed.error) {
+      this.lastOracleResult = { ok: false, risk_level: "ERROR", finding_count: 1, findings: [] };
+      this.renderStatus();
+      return this.lastOracleResult;
+    }
+    const res = scanOracleDiff(parsed.prDiff);
+    this.lastOracleResult = res;
+    this.renderStatus();
+    return res;
+  }
+
+  exportDecisionBundle({ decision, rationale, reviewer_label = "agentic-gate" }) {
+    if (decision !== "ALLOW_MERGE" && decision !== "BLOCK_MERGE") {
+      return { ok: false, reason: "decision must be ALLOW_MERGE or BLOCK_MERGE" };
+    }
+    const parsed = this.parseInputs();
+    const bundle = {
+      schema_version: "tramverify.decision_bundle.v1",
+      exported_at_utc: new Date().toISOString(),
+      scenario_id: this.activeScenarioId,
+      decision,
+      rationale,
+      reviewer_label,
+      expected_head_sha: parsed.expectedHeadSha || null,
+      crypto_verification: this.lastCryptoResult,
+      oracle_diff_scan: this.lastOracleResult,
+    };
+    this.ledger.unshift(bundle);
+    this.renderLedger();
+
+    try {
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `tramverify-decision-${this.activeScenarioId}-${Date.now()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      // Non-browser environment fallback
+    }
+
+    return {
+      ok: true,
+      exported: true,
+      decision: bundle.decision,
+      scenario_id: bundle.scenario_id,
+      exported_at_utc: bundle.exported_at_utc,
+      ledger_count: this.ledger.length,
+    };
+  }
+
+  renderStatus() {
+    if (this.elCryptoOut) {
+      this.elCryptoOut.textContent = this.lastCryptoResult
+        ? JSON.stringify(this.lastCryptoResult, null, 2)
+        : "Not yet verified. Click 'Verify Ed25519 Receipt' or ask the assistant.";
+    }
+    if (this.elOracleOut) {
+      this.elOracleOut.textContent = this.lastOracleResult
+        ? JSON.stringify(this.lastOracleResult, null, 2)
+        : "Not yet scanned. Click 'Scan PR Diff Oracle' or ask the assistant.";
+    }
+    if (this.elGateBadge) {
+      if (!this.lastCryptoResult && !this.lastOracleResult) {
+        this.elGateBadge.textContent = "PENDING VERIFICATION";
+        this.elGateBadge.className = "badge badge-pending";
+      } else if (this.lastCryptoResult?.ok && this.lastOracleResult?.ok) {
+        this.elGateBadge.textContent = "GATE PASS — ALLOW_MERGE";
+        this.elGateBadge.className = "badge badge-pass";
+      } else if (this.lastCryptoResult?.ok === false || this.lastOracleResult?.ok === false) {
+        this.elGateBadge.textContent = "GATE FAIL-CLOSED — BLOCK_MERGE";
+        this.elGateBadge.className = "badge badge-fail";
+      } else {
+        this.elGateBadge.textContent = "PARTIAL — RUN BOTH CHECKS";
+        this.elGateBadge.className = "badge badge-pending";
+      }
+    }
+  }
+
+  renderLedger() {
+    if (!this.elLedgerList) return;
+    if (this.ledger.length === 0) {
+      this.elLedgerList.innerHTML = "<li class='muted'>No decision bundles exported yet.</li>";
+      return;
+    }
+    this.elLedgerList.innerHTML = "";
+    for (const item of this.ledger) {
+      const li = document.createElement("li");
+      li.innerHTML = `<strong>${item.decision}</strong> · <code>${item.scenario_id}</code> · <span>${item.exported_at_utc}</span><br><span class="muted">${item.rationale}</span>`;
+      this.elLedgerList.appendChild(li);
+    }
+  }
+}
+
+export class App {
+  static page = typeof document !== "undefined" ? new TrustGatePage() : null;
+}
