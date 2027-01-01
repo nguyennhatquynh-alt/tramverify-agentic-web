@@ -146,6 +146,14 @@ async function verifySignatureDualEngine(sigBytes, msgBytes, rawPubKey) {
   return { valid, engine: "rfc8032-js-fallback" };
 }
 
+async function sha256HexBytes(bytes) {
+  if (globalThis.crypto && globalThis.crypto.subtle) {
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  return null;
+}
+
 function isNonNegInt(val) {
   return typeof val === "number" && Number.isInteger(val) && val >= 0;
 }
@@ -263,6 +271,7 @@ export async function verifyReceipt(
     }
   }
 
+  const keyFingerprint = await sha256HexBytes(rawPub);
   return {
     ok: true,
     reason: "HOP_LE",
@@ -270,6 +279,7 @@ export async function verifyReceipt(
     receipt_id: receiptId,
     head_sha: headSha,
     key_id: keyId,
+    key_fingerprint_sha256: keyFingerprint,
     crypto_engine: engine,
   };
 }

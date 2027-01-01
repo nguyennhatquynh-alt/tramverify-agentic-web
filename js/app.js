@@ -1,6 +1,6 @@
-import { verifyReceipt } from "./verifier.js";
+import { verifyReceipt, SHA40_RE } from "./verifier.js";
 import { scanOracleDiff } from "./oracle-scanner.js";
-import { SCENARIOS } from "./scenarios.js";
+import { SCENARIOS, OFFICIAL_TRUST_ROOTS } from "./scenarios.js";
 
 async function sha256Hex(text) {
   const bytes = new TextEncoder().encode(text);
@@ -228,7 +228,7 @@ export class TrustGatePage {
   }
 
   inspectState({ scenario_id } = {}) {
-    if (scenario_id) {
+    if (scenario_id && scenario_id !== this.activeScenarioId) {
       const loaded = this.loadScenario(scenario_id);
       if (!loaded.ok) return loaded;
     }
@@ -266,7 +266,7 @@ export class TrustGatePage {
   }
 
   async verifyActiveReceipt({ scenario_id, require_pass = true } = {}) {
-    if (scenario_id) {
+    if (scenario_id && scenario_id !== this.activeScenarioId) {
       const loaded = this.loadScenario(scenario_id);
       if (!loaded.ok) return loaded;
     }
@@ -278,10 +278,34 @@ export class TrustGatePage {
       this.renderStatus();
       return this.lastCryptoResult;
     }
+    if (!SHA40_RE.test(parsed.expectedHeadSha)) {
+      this.lastCryptoResult = { ok: false, reason: "missing_or_invalid_expected_head_sha" };
+      this.lastCryptoFingerprint = fp;
+      this.renderStatus();
+      return this.lastCryptoResult;
+    }
+    if (!parsed.expectedRepository) {
+      this.lastCryptoResult = { ok: false, reason: "missing_expected_repository" };
+      this.lastCryptoFingerprint = fp;
+      this.renderStatus();
+      return this.lastCryptoResult;
+    }
+    if (!parsed.expectedTaskId) {
+      this.lastCryptoResult = { ok: false, reason: "missing_expected_task_id" };
+      this.lastCryptoFingerprint = fp;
+      this.renderStatus();
+      return this.lastCryptoResult;
+    }
+    if (parsed.minLeaseFence === null || parsed.minLeaseFence < 1) {
+      this.lastCryptoResult = { ok: false, reason: "invalid_min_lease_fence" };
+      this.lastCryptoFingerprint = fp;
+      this.renderStatus();
+      return this.lastCryptoResult;
+    }
     const res = await verifyReceipt(parsed.receipt, parsed.trustRoots, {
-      expectedHeadSha: parsed.expectedHeadSha || null,
-      expectedRepository: parsed.expectedRepository || null,
-      expectedTaskId: parsed.expectedTaskId || null,
+      expectedHeadSha: parsed.expectedHeadSha,
+      expectedRepository: parsed.expectedRepository,
+      expectedTaskId: parsed.expectedTaskId,
       minLeaseFence: parsed.minLeaseFence,
       requirePass: Boolean(require_pass),
     });
@@ -292,6 +316,11 @@ export class TrustGatePage {
         reason: "INPUT_CHANGED_DURING_VERIFICATION",
       };
     }
+    if (res.ok && res.key_id) {
+      const activeKeyMat = String(parsed.trustRoots?.[res.key_id] || "").trim();
+      const pinnedKeyMat = String(OFFICIAL_TRUST_ROOTS?.[res.key_id] || "").trim();
+      res.trust_root_source = pinnedKeyMat && activeKeyMat === pinnedKeyMat ? "pinned_preset" : "custom_key";
+    }
     this.lastCryptoResult = res;
     this.lastCryptoFingerprint = fp;
     this.renderStatus();
@@ -299,7 +328,7 @@ export class TrustGatePage {
   }
 
   async runOracleCheck({ scenario_id } = {}) {
-    if (scenario_id) {
+    if (scenario_id && scenario_id !== this.activeScenarioId) {
       const loaded = this.loadScenario(scenario_id);
       if (!loaded.ok) return loaded;
     }
@@ -350,6 +379,10 @@ export class TrustGatePage {
       rationale: String(rationale || ""),
       reviewer_label: String(reviewer_label || "agentic-gate"),
       expected_head_sha: parsed.expectedHeadSha || null,
+      expected_repository: parsed.expectedRepository || null,
+      expected_task_id: parsed.expectedTaskId || null,
+      trust_root_source: this.lastCryptoResult?.trust_root_source || null,
+      key_fingerprint_sha256: this.lastCryptoResult?.key_fingerprint_sha256 || null,
       input_fingerprint_sha256: currentFp,
       crypto_verification: this.lastCryptoResult,
       oracle_diff_scan: this.lastOracleResult,
