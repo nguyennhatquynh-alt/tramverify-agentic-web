@@ -53,7 +53,7 @@
     {
       "name": "forensic_auditor",
       "function": {
-        "description": "Performs independent Ed25519 cryptographic receipt verification and PR diff test-oracle sabotage analysis.",
+        "description": "Delegated forensic-auditor agent role that runs deterministic Ed25519 cryptographic receipt verification and heuristic PR diff test-oracle analysis.",
         "parameters": {
           "type": "object",
           "properties": {
