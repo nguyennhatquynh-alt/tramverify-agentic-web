@@ -2,97 +2,115 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>TramVerify — Agentic Trust Gate</title>
   <meta name="theme-color" content="#030712" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="agent-manifest" href="./agent-manifest.json" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
+<body class="gge-infinity-shell" data-active-tab="gate">
   <header class="topbar">
-    <div class="container topbar-inner">
+    <div class="topbar-inner">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">GGE</div>
-        <div>
+        <div class="brand-copy">
           <div class="brand-title-row">
-            <h1>TramVerify Trust Gate</h1>
-            <span class="brand-tag">Open Agentic Web</span>
+            <h1>TramVerify</h1>
+            <span class="brand-tag">Trust Gate</span>
           </div>
-          <p class="subtitle">Cryptographic PR merge gate for human reviewers &amp; browser AI agents</p>
+          <p class="subtitle">Zero-login Ed25519 PR gate · Browser-native</p>
         </div>
       </div>
-      <div id="gate-badge" class="badge badge-pending">PENDING VERIFICATION</div>
+      <div id="gate-badge" class="badge badge-pending">PENDING</div>
     </div>
   </header>
 
-  <section class="quickstart-strip" aria-label="How TramVerify works">
-    <div class="container quickstart-inner">
-      <div class="step-chip"><span class="step-num">1</span><span>Pick a PR scenario (authentic or attack)</span></div>
-      <div class="step-chip"><span class="step-num">2</span><span>Run Gate: verify Ed25519 receipt + scan PR diff</span></div>
-      <div class="step-chip"><span class="step-num">3</span><span>Confirm &amp; export signed audit bundle</span></div>
-    </div>
-  </section>
+  <main class="studio-workspace">
+    <!-- Left / Primary Viewport: Tabbed Workbench (Gate · Inputs · Ledger) -->
+    <section class="workbench-column glass-aerogel" aria-label="Verification Workspace">
+      <!-- Desktop Segmented Tabs (Mobile uses bottom bar) -->
+      <div class="desktop-tabs" role="tablist" aria-label="Workspace views">
+        <button class="seg-tab is-active" type="button" role="tab" aria-selected="true" data-tab-target="gate">Gate</button>
+        <button class="seg-tab" type="button" role="tab" aria-selected="false" data-tab-target="inputs">Your Project Inputs</button>
+        <button class="seg-tab" type="button" role="tab" aria-selected="false" data-tab-target="ledger">Audit Ledger</button>
+      </div>
 
-  <main class="container layout">
-    <section class="panel glass-aerogel" aria-labelledby="workbench-heading">
-      <div class="panel-header">
-        <div>
-          <h2 id="workbench-heading">Verification Gate</h2>
-          <p id="scenario-summary" class="muted"></p>
-        </div>
-        <div class="controls-row">
+      <!-- TAB 1: GATE (Fits cleanly inside 1 phone screen, zero endless scroll) -->
+      <div class="tab-pane is-active" data-tab-pane="gate" role="tabpanel" aria-label="Verification Gate">
+        <div class="gate-header-row">
+          <div class="gate-heading-wrap">
+            <h2 id="workbench-heading">Verification Gate</h2>
+            <p id="scenario-summary" class="muted clamp-2"></p>
+          </div>
           <label for="scenario-select" class="sr-only">Scenario</label>
-          <select id="scenario-select" aria-label="Select verification scenario">
+          <select id="scenario-select" class="sr-select" aria-label="Select verification scenario">
             <option value="valid_dat">1. Authentic Receipt (PASS)</option>
             <option value="tampered_signature">2. Tampered Count (BLOCK)</option>
             <option value="stale_sha_replay">3. Stale SHA Replay (BLOCK)</option>
             <option value="weakened_oracle_sabotage">4. Weakened Test Oracle (BLOCK)</option>
           </select>
         </div>
-      </div>
 
-      <div class="scenario-pills" role="group" aria-label="Quick scenarios">
-        <button class="scenario-pill is-active" type="button" data-scenario="valid_dat">
-          <span class="pill-dot dot-pass"></span> Authentic PASS
-        </button>
-        <button class="scenario-pill" type="button" data-scenario="tampered_signature">
-          <span class="pill-dot dot-fail"></span> Tampered Sig
-        </button>
-        <button class="scenario-pill" type="button" data-scenario="stale_sha_replay">
-          <span class="pill-dot dot-fail"></span> Stale SHA
-        </button>
-        <button class="scenario-pill" type="button" data-scenario="weakened_oracle_sabotage">
-          <span class="pill-dot dot-fail"></span> Weakened Oracle
-        </button>
-      </div>
-
-      <div class="button-bar">
-        <button id="btn-run-all" class="btn btn-primary" type="button">Run Full Gate</button>
-        <button id="btn-verify" class="btn" type="button">Verify Ed25519</button>
-        <button id="btn-oracle" class="btn" type="button">Scan Diff Oracle</button>
-        <button id="btn-export-manual" class="btn btn-outline" type="button">Export Decision Bundle</button>
-      </div>
-
-      <div class="grid-2 results-grid">
-        <div class="result-card">
-          <div class="result-head">
-            <h3>1. Ed25519 Cryptographic Proof</h3>
-            <span id="crypto-pill" class="mini-pill mini-pending">NOT RUN</span>
-          </div>
-          <pre id="crypto-result" class="code-box"></pre>
+        <div class="scenario-pills" role="group" aria-label="Quick scenarios">
+          <button class="scenario-pill is-active" type="button" data-scenario="valid_dat">
+            <span class="pill-dot dot-pass"></span> Authentic
+          </button>
+          <button class="scenario-pill" type="button" data-scenario="tampered_signature">
+            <span class="pill-dot dot-fail"></span> Tampered
+          </button>
+          <button class="scenario-pill" type="button" data-scenario="stale_sha_replay">
+            <span class="pill-dot dot-fail"></span> Stale SHA
+          </button>
+          <button class="scenario-pill" type="button" data-scenario="weakened_oracle_sabotage">
+            <span class="pill-dot dot-fail"></span> Weak Oracle
+          </button>
         </div>
-        <div class="result-card">
-          <div class="result-head">
-            <h3>2. Test-Oracle Diff Audit</h3>
-            <span id="oracle-pill" class="mini-pill mini-pending">NOT RUN</span>
+
+        <div class="action-cluster">
+          <button id="btn-run-all" class="btn btn-primary btn-hero" type="button">Run Full Gate</button>
+          <div class="action-secondary-row">
+            <button id="btn-verify" class="btn btn-sm" type="button">Ed25519</button>
+            <button id="btn-oracle" class="btn btn-sm" type="button">Oracle Scan</button>
+            <button id="btn-export-manual" class="btn btn-outline btn-sm" type="button">Export</button>
           </div>
-          <pre id="oracle-result" class="code-box"></pre>
+        </div>
+
+        <div class="results-split">
+          <div class="result-card">
+            <div class="result-head">
+              <h3>1. Ed25519 Proof</h3>
+              <span id="crypto-pill" class="mini-pill mini-pending">NOT RUN</span>
+            </div>
+            <pre id="crypto-result" class="code-box"></pre>
+          </div>
+          <div class="result-card">
+            <div class="result-head">
+              <h3>2. Oracle Diff Audit</h3>
+              <span id="oracle-pill" class="mini-pill mini-pending">NOT RUN</span>
+            </div>
+            <pre id="oracle-result" class="code-box"></pre>
+          </div>
         </div>
       </div>
 
-      <details class="forensic-drawer">
-        <summary>Inspect or Edit Raw Forensic Inputs (SHA, Ed25519 Receipt JSON, Trust Roots &amp; PR Diff)</summary>
-        <div class="drawer-body">
+      <!-- TAB 2: INPUTS (For any user's own project — zero login, 100% client-side) -->
+      <div class="tab-pane" data-tab-pane="inputs" role="tabpanel" aria-label="Your Project Inputs">
+        <div class="inputs-banner">
+          <div>
+            <h2>Bring Your Own Project (Zero Login)</h2>
+            <p class="muted">Paste or load your project's signed receipt JSON, public key, and PR diff. Verification runs 100% locally in your browser.</p>
+          </div>
+          <div class="inputs-tools">
+            <label class="btn btn-sm btn-outline file-btn">
+              Load Receipt .json
+              <input id="upload-receipt-file" type="file" accept=".json,application/json" hidden />
+            </label>
+            <button id="btn-jump-run" class="btn btn-sm btn-primary" type="button">Verify Now</button>
+          </div>
+        </div>
+
+        <div class="inputs-scroll">
           <div class="grid-2">
             <label class="field">
               <span>Expected PR Head SHA (40-hex)</span>
@@ -115,48 +133,80 @@
           <div class="grid-2">
             <label class="field">
               <span>Signed Tram Receipt JSON</span>
-              <textarea id="receipt-json" rows="9" spellcheck="false"></textarea>
+              <textarea id="receipt-json" rows="6" spellcheck="false"></textarea>
             </label>
             <label class="field">
               <span>Pinned Trust Roots (PEM / Raw Ed25519)</span>
-              <textarea id="trust-roots-json" rows="9" spellcheck="false"></textarea>
+              <textarea id="trust-roots-json" rows="6" spellcheck="false"></textarea>
             </label>
           </div>
 
           <label class="field">
             <span>PR Unified Diff (for Test-Oracle Sabotage Scan)</span>
-            <textarea id="pr-diff" rows="5" spellcheck="false"></textarea>
+            <textarea id="pr-diff" rows="4" spellcheck="false"></textarea>
           </label>
         </div>
-      </details>
+      </div>
 
-      <div class="ledger-box">
-        <div class="result-head">
-          <h3>Audit Decision Ledger</h3>
-          <span class="ledger-note">Human-confirmed exports only</span>
+      <!-- TAB 3: LEDGER (Confirmed Audit Exports + Zero-Login Trust Boundary) -->
+      <div class="tab-pane" data-tab-pane="ledger" role="tabpanel" aria-label="Audit Decision Ledger">
+        <div class="ledger-head-card">
+          <div>
+            <h2>Audit Decision Ledger</h2>
+            <p class="muted">Human-confirmed exports only. No server login or private key in browser.</p>
+          </div>
+          <span class="ledger-pill">Fail-Closed</span>
         </div>
-        <ul id="ledger-list">
-          <li class="muted">No decision bundles exported yet.</li>
-        </ul>
+
+        <div class="ledger-scroll">
+          <ul id="ledger-list">
+            <li class="muted">No decision bundles exported yet.</li>
+          </ul>
+        </div>
+
+        <div class="boundary-note">
+          <strong>Trust Boundary:</strong> Ed25519 verifies receipt provenance &amp; exact SHA binding only — not oracle soundness. Exported bundles are unsigned client-side audit records. · <code>Apache-2.0</code>
+        </div>
       </div>
     </section>
 
-    <section class="panel glass-aerogel assistant-panel" aria-labelledby="assistant-heading">
-      <div class="panel-header">
+    <!-- Right Column (Desktop) / TAB 4 (Mobile): AI Trust Assistant -->
+    <section class="assistant-column glass-aerogel tab-pane-assistant" data-tab-pane="assistant" aria-labelledby="assistant-heading">
+      <div class="assistant-header">
         <div>
           <h2 id="assistant-heading">AI Trust Assistant</h2>
-          <p class="muted">Ask the agent to inspect, verify, or export with your confirmation.</p>
+          <p class="muted">BYOK browser agent · Inspect, verify, or export with confirmation</p>
         </div>
       </div>
       <p id="assistant-status" class="status-line">Loading browser agent runtime...</p>
-      <div id="agent-app"></div>
+      <div id="agent-app" class="agent-app-mount"></div>
     </section>
   </main>
+
+  <!-- Mobile 1-Handed Bottom Tab Bar (GGE Mobile Agent OS / Infinity Studio Standard) -->
+  <nav class="mobile-tabbar" role="tablist" aria-label="Mobile navigation">
+    <button class="m-tab is-active" type="button" role="tab" aria-selected="true" data-tab-target="gate">
+      <span class="m-tab-ico" aria-hidden="true">◆</span>
+      <span>Gate</span>
+    </button>
+    <button class="m-tab" type="button" role="tab" aria-selected="false" data-tab-target="inputs">
+      <span class="m-tab-ico" aria-hidden="true">▤</span>
+      <span>Inputs</span>
+    </button>
+    <button class="m-tab" type="button" role="tab" aria-selected="false" data-tab-target="assistant">
+      <span class="m-tab-ico" aria-hidden="true">✦</span>
+      <span>AI Chat</span>
+    </button>
+    <button class="m-tab" type="button" role="tab" aria-selected="false" data-tab-target="ledger">
+      <span class="m-tab-ico" aria-hidden="true">✓</span>
+      <span>Ledger</span>
+    </button>
+  </nav>
 
   <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-dialog-title">
     <h3 id="confirm-dialog-title">Confirm Audit Decision Bundle Export</h3>
     <p class="muted">
-      This irreversible action records the merge verdict in the audit ledger and downloads a signed-evidence JSON bundle. Verify the exact arguments below:
+      This irreversible action records the merge verdict in the audit ledger and downloads an unsigned client-side evidence JSON bundle. Verify the exact arguments below:
     </p>
     <dl id="confirm-dialog-details" class="confirm-details"></dl>
     <div class="dialog-actions">
@@ -165,12 +215,7 @@
     </div>
   </dialog>
 
-  <footer class="footer">
-    <div class="container">
-      GGE · TramVerify · Apache-2.0 · Dual-engine WebCrypto + RFC 8032 Ed25519 · Open Agentic Web Challenge
-    </div>
-  </footer>
-
   <script type="module" src="./site.js"></script>
+  <script type="module" src="./js/ui-shell.js"></script>
 </body>
 </html>
