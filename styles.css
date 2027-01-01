@@ -722,3 +722,130 @@ body.gge-infinity-shell {
   .result-head { margin-bottom: 4px; }
   .code-box { padding: 6px; font-size: 0.67rem; }
 }
+
+/* === COGNIZANT RUNTIME (#agent-app) ZERO-OVERFLOW OVERRIDES === */
+#agent-app {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+  border-radius: 12px;
+}
+
+#agent-app .ns-app {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: auto auto auto !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 10px !important;
+  gap: 10px !important;
+  box-sizing: border-box !important;
+  overflow-x: hidden !important;
+  border-radius: 12px !important;
+}
+
+#agent-app .ns-header {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+#agent-app .ns-main {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow-x: hidden !important;
+}
+
+#agent-app .ns-main > .ns-chat {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow-x: hidden !important;
+}
+
+#agent-app #ns-split,
+#agent-app .ns-split {
+  display: none !important;
+}
+
+#agent-app .ns-agents {
+  grid-column: 1 !important;
+  grid-row: 3 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  max-height: 140px !important;
+  overflow-y: auto !important;
+}
+
+#agent-app .ns-key-providers,
+#agent-app .ns-inputbar,
+#agent-app .ns-widget,
+#agent-app .ns-consent,
+#agent-app .ns-dev {
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+#agent-app .ns-key-providers {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
+
+#agent-app input,
+#agent-app select,
+#agent-app textarea,
+#agent-app button {
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Harden Confirm Dialog & Code Boxes against long 40-hex SHA overflow */
+.workbench-column,
+.assistant-column,
+.tab-pane,
+.results-split,
+.result-card,
+.grid-2 > * {
+  min-width: 0;
+}
+
+.code-box {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.confirm-dialog {
+  width: min(92vw, 520px);
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  margin: auto;
+}
+
+.confirm-details dd {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.dialog-actions {
+  flex-wrap: wrap;
+}
+
+.dialog-actions .btn {
+  flex: 1 1 120px;
+  min-width: 0;
+}
