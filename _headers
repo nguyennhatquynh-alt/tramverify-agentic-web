@@ -1,5 +1,17 @@
 /*
   Access-Control-Allow-Origin: *
   Access-Control-Allow-Methods: GET, HEAD, OPTIONS
-  Access-Control-Allow-Headers: Content-Type, Authorization, Accept
-  X-Content-Type-Options: nosniff
+  Access-Control-Allow-Headers: *
+  X-TramVerify-Source-Sha: 20270101c-mobile-v2
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/styles.css
+  Cache-Control: public, max-age=0, must-revalidate
+
+/js/*
+  Cache-Control: public, max-age=0, must-revalidate
