@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { resolve, dirname } from "node:path";
@@ -210,6 +212,77 @@ async function run() {
   const lastChild = li.children[li.children.length - 1];
   assert.equal(lastChild.textContent, xssPayload);
   assert.equal(lastChild.innerHTML, undefined);
+  passed++;
+
+  // 17. P0 #1 regression: sequential verify + oracle scan with SAME scenario_id preserves crypto result & ALLOW_MERGE
+  page.loadScenario("valid_dat");
+  const rSame = await page.verifyActiveReceipt({ scenario_id: "valid_dat", require_pass: true });
+  const oSame = await page.runOracleCheck({ scenario_id: "valid_dat" });
+  assert.equal(rSame.ok, true);
+  assert.equal(rSame.trust_root_source, "pinned_preset");
+  assert.match(rSame.key_fingerprint_sha256, /^[0-9a-f]{64}$/);
+  assert.equal(oSame.ok, true);
+  assert.equal(nodes["#gate-badge"].textContent, "GATE PASS — ALLOW_MERGE");
+  const expSame = await page.exportDecisionBundle({ decision: "ALLOW_MERGE", rationale: "Both fresh checks passed" });
+  assert.equal(expSame.ok, true);
+  assert.equal(expSame.decision, "ALLOW_MERGE");
+  passed++;
+
+  // 18. P0 #2 regression: empty or non-unified-diff must fail-closed (never CLEAN)
+  const oEmpty = scanOracleDiff("");
+  assert.equal(oEmpty.ok, false);
+  assert.equal(oEmpty.risk_level, "HIGH_P0");
+  assert.equal(oEmpty.findings[0].id, "ORACLE_MISSING_OR_INVALID_DIFF");
+  const oBogus = scanOracleDiff("just some plain text without diff headers");
+  assert.equal(oBogus.ok, false);
+  assert.equal(oBogus.risk_level, "HIGH_P0");
+  assert.equal(oBogus.findings[0].id, "ORACLE_MISSING_OR_INVALID_DIFF");
+  passed++;
+
+  // 19. P0 #3 regression: empty expected_head_sha / expected_repository / expected_task_id fail closed
+  page.loadScenario("valid_dat");
+  nodes["#expected-head-sha"].value = "";
+  const rNoSha = await page.verifyActiveReceipt({ require_pass: true });
+  assert.equal(rNoSha.ok, false);
+  assert.equal(rNoSha.reason, "missing_or_invalid_expected_head_sha");
+
+  page.loadScenario("valid_dat");
+  nodes["#expected-repo"].value = "";
+  const rNoRepo = await page.verifyActiveReceipt({ require_pass: true });
+  assert.equal(rNoRepo.ok, false);
+  assert.equal(rNoRepo.reason, "missing_expected_repository");
+
+  page.loadScenario("valid_dat");
+  nodes["#expected-task-id"].value = "";
+  const rNoTask = await page.verifyActiveReceipt({ require_pass: true });
+  assert.equal(rNoTask.ok, false);
+  assert.equal(rNoTask.reason, "missing_expected_task_id");
+  passed++;
+
+  // 20. P1 #2 regression: hardened oracle heuristics catch assert 1, or True, early return, self.assertEqual removal
+  const bypassDiff = [
+    "--- a/tests/test_auth.py",
+    "+++ b/tests/test_auth.py",
+    "@@ -1,5 +1,6 @@",
+    "-    self.assertEqual(res.status, 200)",
+    "+    return",
+    "+    assert 1",
+    "+    assert x == 1 or True",
+  ].join("\n");
+  const oBypass = scanOracleDiff(bypassDiff);
+  assert.equal(oBypass.ok, false);
+  assert.equal(oBypass.scan_mode, "heuristic");
+  assert.equal(oBypass.risk_level, "HIGH_P0");
+  const ids = new Set(oBypass.findings.map((f) => f.id));
+  assert.ok(ids.has("ORACLE_ASSERT_REMOVED"));
+  assert.ok(ids.has("ORACLE_EARLY_RETURN_ADDED"));
+  assert.ok(ids.has("ORACLE_TRIVIAL_ASSERT"));
+  passed++;
+
+  // 21. P1 #4 regression: forensic_auditor does not overclaim "independent" model family
+  const auditorTool = network.tools.find((t) => t.name === "forensic_auditor");
+  assert.ok(auditorTool);
+  assert.equal(/\bindependent\b/i.test(auditorTool.function.description), false);
   passed++;
 
   console.log(`ALL ${passed}/${passed} PARITY & CONFORMANCE TESTS PASSED (crypto_engine=${resValid.crypto_engine})`);

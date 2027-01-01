@@ -849,3 +849,16 @@ body.gge-infinity-shell {
   flex: 1 1 120px;
   min-width: 0;
 }
+
+@media (max-width: 520px) {
+  .brand-tag { display: none; }
+  .brand { flex: 1 1 auto; overflow: hidden; }
+  .brand h1 { font-size: 0.88rem; }
+  .badge {
+    max-width: 58%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.61rem;
+    padding: 4px 8px;
+  }
+}
