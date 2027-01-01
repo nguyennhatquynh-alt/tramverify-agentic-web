@@ -2,12 +2,15 @@
   Access-Control-Allow-Origin: *
   Access-Control-Allow-Methods: GET, HEAD, OPTIONS
   Access-Control-Allow-Headers: *
-  X-TramVerify-Source-Sha: 20270101j-fast-turnA
+  X-TramVerify-Source-Sha: 20270101k-full-assets
 
 /index.html
   Cache-Control: no-store, must-revalidate
 
 /
+  Cache-Control: no-store, must-revalidate
+
+/site.js
   Cache-Control: no-store, must-revalidate
 
 /tramverify_gate.network.json
@@ -17,4 +20,7 @@
   Cache-Control: no-store, must-revalidate
 
 /js/*
+  Cache-Control: no-store, must-revalidate
+
+/runtime/*
   Cache-Control: no-store, must-revalidate
