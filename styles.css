@@ -21,8 +21,8 @@
   --pending-text: #fcd34d;
   --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --topbar-h: 54px;
-  --tabbar-h: 58px;
+  --topbar-h: 48px;
+  --tabbar-h: 54px;
 }
 
 * { box-sizing: border-box; }
@@ -706,4 +706,19 @@ body.gge-infinity-shell {
     color: #fbbf24;
     background: rgba(245, 158, 11, 0.12);
   }
+}
+
+@media (max-width: 959px) {
+  .topbar { padding: 0 10px; }
+  .subtitle { display: none; }
+  .gate-header-row { margin-bottom: 6px; }
+  .gate-header-row h2 { font-size: 0.88rem; }
+  .clamp-2 { -webkit-line-clamp: 1; font-size: 0.72rem; }
+  .scenario-pill { padding: 6px 5px; font-size: 0.72rem; }
+  .action-cluster { gap: 5px; margin-bottom: 7px; }
+  .btn-hero { padding: 8px 12px; font-size: 0.82rem; }
+  .btn-sm { padding: 6px 6px; font-size: 0.71rem; }
+  .result-card { padding: 7px 8px; }
+  .result-head { margin-bottom: 4px; }
+  .code-box { padding: 6px; font-size: 0.67rem; }
 }
